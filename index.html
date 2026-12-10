@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>合规经理培训</title>
+<title>Compliance Manager Training</title>
 <style>
   :root { --main:#1f4e79; --ok:#2e7d32; --bad:#c62828; --bg:#f4f6f9; --line:#dde3ea; }
   * { box-sizing:border-box; }
@@ -32,7 +32,8 @@
   .modal { background:#fff; border-radius:10px; max-width:760px; width:100%; padding:24px 28px; }
   .q { border-bottom:1px solid var(--line); padding:14px 0; }
   .q:last-child { border-bottom:0; }
-  .q .title { font-weight:600; margin-bottom:8px; }
+  .q .title { font-weight:600; margin-bottom:8px; white-space:pre-line; }
+  .lang { margin:0 0 12px; } .lang button { padding:6px 14px; font-size:14px; margin-right:6px; }
   .q label { display:block; padding:6px 8px; border-radius:4px; cursor:pointer; }
   .q label:hover { background:#f0f4f8; }
   .q.right { background:#f1f8f1; } .q.wrong { background:#fdf1f1; }
@@ -54,10 +55,10 @@
 <!-- 登记姓名和工厂 -->
 <div class="overlay" id="loginBox">
   <div class="modal">
-    <h2>开始前请登记</h2>
-    <label>姓名</label><input id="inName" placeholder="请输入姓名">
-    <label>工厂名称</label><input id="inFactory" placeholder="请输入工厂名称">
-    <button onclick="saveUser()">开始培训</button>
+    <h2>开始前请登记 · Please register</h2>
+    <label>姓名 Name</label><input id="inName">
+    <label>工厂名称 Factory</label><input id="inFactory">
+    <button onclick="saveUser()">开始 Start</button>
   </div>
 </div>
 
@@ -73,6 +74,8 @@
 <script>
 const C = window.COURSE;
 const KEY = "cm_training_v1";
+let lang = localStorage.getItem("cm_training_lang") || Object.keys(C.languages)[0];
+function setLang(k){ lang = k; localStorage.setItem("cm_training_lang", k); openPart(current); }
 let store = JSON.parse(localStorage.getItem(KEY) || '{"user":null,"progress":{}}');
 let current = null;   // 当前部分
 let maxWatched = 0;   // 已看到的最远时间点（用于禁止快进）
@@ -83,12 +86,12 @@ function esc(s){ return String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt
 // ---------- 登记 ----------
 function saveUser(){
   const name = inName.value.trim(), factory = inFactory.value.trim();
-  if(!name || !factory){ alert("请填写姓名和工厂名称"); return; }
+  if(!name || !factory){ alert("请填写姓名和工厂名称 / Please enter your name and factory"); return; }
   store.user = { name, factory }; save();
   loginBox.classList.remove("show"); render();
 }
 function switchUser(){
-  if(!confirm("切换用户会清除本机的培训记录，确定吗？")) return;
+  if(!confirm("切换用户会清除本机的培训记录，确定吗？\nSwitching user clears training records on this device. Continue?")) return;
   store = { user:null, progress:{} }; save(); location.reload();
 }
 
@@ -100,13 +103,13 @@ function render(){
   courseSub.textContent = C.subtitle;
   document.title = C.title;
   if(!store.user){ loginBox.classList.add("show"); return; }
-  userBar.innerHTML = `${esc(store.user.name)}｜${esc(store.user.factory)} <a href="#" onclick="switchUser()">切换</a>`;
+  userBar.innerHTML = `${esc(store.user.name)}｜${esc(store.user.factory)} <a href="#" onclick="switchUser()">切换 Switch</a>`;
 
   partList.innerHTML = C.parts.map((p, i) => {
     const pr = store.progress[p.id] || {};
     const lock = !isUnlocked(i);
-    const tag = pr.passed ? `<span class="done">✔ 已完成（${pr.bestScore}分）</span>`
-              : lock ? `<span class="todo">🔒 请先完成上一部分</span>` : `<span class="todo">未完成</span>`;
+    const tag = pr.passed ? `<span class="done">✔ 已完成 Done（${pr.bestScore}）</span>`
+              : lock ? `<span class="todo">🔒 请先完成上一部分 · Finish the previous part first</span>` : `<span class="todo">未完成 Not done</span>`;
     return `<div class="item ${current===i?'active':''} ${lock?'locked':''}" onclick="${lock?'':`openPart(${i})`}">
       <div>${esc(p.title)}</div><div class="tag">${tag}</div></div>`;
   }).join("");
@@ -124,12 +127,12 @@ function openPart(i){
   maxWatched = 0;
   mainArea.innerHTML = `
     <h2>${esc(p.title)}</h2>
-    <video id="vid" controls controlsList="nodownload" preload="metadata" src="${esc(p.video)}">
-      ${p.captions ? `<track kind="subtitles" srclang="zh" label="中文" src="${esc(p.captions)}" default>` : ""}
-    </video>
-    <div class="hint">${pr.passed ? "本部分已完成，可以自由拖动回看。"
-      : "首次观看不能快进；视频播放完毕后会自动弹出测验。"}</div>
-    ${pr.watched ? `<p><button class="secondary" onclick="openQuiz()">直接进入测验</button></p>` : ""}`;
+    <div class="lang">${Object.keys(p.videos).map(k =>
+      `<button class="${k===lang?'':'secondary'}" onclick="setLang('${k}')">${esc(C.languages[k]||k)}</button>`).join("")}</div>
+    <video id="vid" controls controlsList="nodownload" preload="metadata" src="${esc(p.videos[lang])}"></video>
+    <div class="hint">${pr.passed ? "本部分已完成，可以自由拖动回看。· Completed — you can replay freely."
+      : "首次观看不能快进；视频播放完毕后会自动弹出测验。· First viewing cannot skip ahead; the quiz opens when the video ends."}</div>
+    ${pr.watched ? `<p><button class="secondary" onclick="openQuiz()">直接进入测验 Go to quiz</button></p>` : ""}`;
 
   const v = document.getElementById("vid");
   if(!pr.passed){
@@ -147,17 +150,17 @@ function openPart(i){
 function openQuiz(){
   const p = C.parts[current];
   quizContent.innerHTML = `
-    <h2>测验：${esc(p.title)}</h2>
-    <p class="hint">共 ${p.questions.length} 题，${C.passScore} 分及格。多选题须全部选对才得分。</p>
+    <h2>测验 Quiz：${esc(p.title)}</h2>
+    <p class="hint">共 ${p.questions.length} 题，${C.passScore} 分及格 · ${p.questions.length} questions, pass mark ${C.passScore}</p>
     ${p.questions.map((q, qi) => `
       <div class="q" id="q${qi}">
-        <div class="title">${qi+1}. ${esc(q.q)} ${q.type==="multi"?"<small>（多选）</small>":""}</div>
+        <div class="title">${qi+1}. ${esc(q.q)} ${q.type==="multi"?"<small>（多选 Multiple）</small>":""}</div>
         ${q.options.map((o, oi) => `
           <label><input type="${q.type==="multi"?"checkbox":"radio"}" name="q${qi}" value="${oi}" style="width:auto;margin-right:8px">
           ${String.fromCharCode(65+oi)}. ${esc(o)}</label>`).join("")}
         <div class="fb"></div>
       </div>`).join("")}
-    <p><button onclick="submitQuiz()" id="btnSubmit">提交</button></p>`;
+    <p><button onclick="submitQuiz()" id="btnSubmit">提交 Submit</button></p>`;
   quizBox.classList.add("show");
   quizBox.scrollTop = 0;
 }
@@ -166,7 +169,7 @@ function submitQuiz(){
   const p = C.parts[current];
   const picks = p.questions.map((q, qi) =>
     [...document.querySelectorAll(`input[name=q${qi}]:checked`)].map(x => +x.value));
-  if(picks.some(a => a.length === 0)){ alert("还有题目没有作答"); return; }
+  if(picks.some(a => a.length === 0)){ alert("还有题目没有作答 / Please answer all questions"); return; }
 
   let right = 0;
   p.questions.forEach((q, qi) => {
@@ -176,8 +179,8 @@ function submitQuiz(){
     box.classList.add(ok ? "right" : "wrong");
     box.querySelectorAll("input").forEach(x => x.disabled = true);
     const ans = q.answer.map(a => String.fromCharCode(65+a)).join("、");
-    box.querySelector(".fb").innerHTML = ok ? `<span class="done">✔ 正确</span>`
-      : `<span style="color:var(--bad)">✘ 正确答案：${ans}</span>${q.explain ? `<br>${esc(q.explain)}` : ""}`;
+    box.querySelector(".fb").innerHTML = ok ? `<span class="done">✔ 正确 Correct</span>`
+      : `<span style="color:var(--bad)">✘ 正确答案 Answer：${ans}</span>${q.explain ? `<br>${esc(q.explain)}` : ""}`;
   });
 
   const score = Math.round(right / p.questions.length * 100);
@@ -192,10 +195,10 @@ function submitQuiz(){
 
   document.getElementById("btnSubmit").remove();
   quizContent.insertAdjacentHTML("beforeend", `
-    <div class="score" style="color:${passed?'var(--ok)':'var(--bad)'}">${score} 分 — ${passed?"通过":"未通过"}</div>
-    <p>${passed ? "请看一下上面的错题解析，然后继续下一部分。" : "请看错题解析，可以重新观看视频或直接重做测验。"}</p>
-    <p>${passed ? `<button onclick="closeQuiz(true)">继续</button>`
-      : `<button onclick="openQuiz()">重做测验</button> <button class="secondary" onclick="closeQuiz(false)">重新观看视频</button>`}</p>`);
+    <div class="score" style="color:${passed?'var(--ok)':'var(--bad)'}">${score} — ${passed?"通过 Passed":"未通过 Not passed"}</div>
+    <p>${passed ? "请看一下上面的解析，然后继续。· Review the answers above, then continue." : "请看解析，可以重看视频或重做测验。· Review the answers, then rewatch or retry."}</p>
+    <p>${passed ? `<button onclick="closeQuiz(true)">继续 Continue</button>`
+      : `<button onclick="openQuiz()">重做 Retry</button> <button class="secondary" onclick="closeQuiz(false)">重看视频 Rewatch</button>`}</p>`);
   quizContent.lastElementChild.scrollIntoView({behavior:"smooth"});
 }
 
@@ -229,17 +232,17 @@ function showCert(){
   const last = C.parts.map(p => store.progress[p.id].passedAt).sort().pop();
   mainArea.innerHTML = `
     <div class="cert">
-      <h2>🎉 培训已全部完成</h2>
+      <h2>🎉 培训已全部完成 · Training completed</h2>
       <p>${esc(store.user.name)}｜${esc(store.user.factory)}</p>
-      <p>完成时间：${new Date(last).toLocaleString("zh-CN")}</p>
+      <p>完成时间 Completed：${new Date(last).toLocaleString("zh-CN")}</p>
       <table style="margin:12px auto;text-align:left">
         ${C.parts.map(p => { const r = store.progress[p.id];
-          return `<tr><td>${esc(p.title)}</td><td style="padding-left:16px">首次 ${r.firstScore} 分 / 最高 ${r.bestScore} 分</td></tr>`; }).join("")}
+          return `<tr><td>${esc(p.title)}</td><td style="padding-left:16px">首次 First ${r.firstScore} / 最高 Best ${r.bestScore}</td></tr>`; }).join("")}
       </table>
-      <p>完成码：<span class="code">${completionCode()}</span></p>
-      <p class="hint">请截图此页面，发送给培训负责人。</p>
+      <p>完成码 Code：<span class="code">${completionCode()}</span></p>
+      <p class="hint">请截图此页面，发送给培训负责人。· Please screenshot this page and send it to the training lead.</p>
     </div>
-    <p style="margin-top:16px">可以点击左侧任一部分回看视频。</p>`;
+    <p style="margin-top:16px">可以点击左侧任一部分回看视频。· Click any part to replay.</p>`;
 }
 
 render();
