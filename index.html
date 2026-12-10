@@ -129,12 +129,14 @@ function openPart(i){
     <h2>${esc(p.title)}</h2>
     <div class="lang">${Object.keys(p.videos).map(k =>
       `<button class="${k===lang?'':'secondary'}" onclick="setLang('${k}')">${esc(C.languages[k]||k)}</button>`).join("")}</div>
-    <video id="vid" controls controlsList="nodownload" preload="metadata" src="${esc(p.videos[lang])}"></video>
+    <div id="loadMsg" class="hint" style="font-size:15px;margin:0 0 8px"></div>
+    <video id="vid" controls controlsList="nodownload" preload="auto"></video>
     <div class="hint">${pr.passed ? "本部分已完成，可以自由拖动回看。· Completed — you can replay freely."
       : "首次观看不能快进；视频播放完毕后会自动弹出测验。· First viewing cannot skip ahead; the quiz opens when the video ends."}</div>
     ${pr.watched ? `<p><button class="secondary" onclick="openQuiz()">直接进入测验 Go to quiz</button></p>` : ""}`;
 
   const v = document.getElementById("vid");
+  loadVideo(v, p.videos[lang]);
   if(!pr.passed){
     v.addEventListener("timeupdate", () => { if(!v.seeking && v.currentTime > maxWatched) maxWatched = v.currentTime; });
     v.addEventListener("seeking", () => { if(v.currentTime > maxWatched + 1) v.currentTime = maxWatched; });
@@ -144,6 +146,37 @@ function openPart(i){
     openQuiz();
   });
   render();
+}
+
+// ---------- 先完整下载视频再播放，避免网速慢时边看边卡 ----------
+let loadCtl = null, blobUrl = null;
+async function loadVideo(v, url){
+  if(loadCtl) loadCtl.abort();
+  if(blobUrl){ URL.revokeObjectURL(blobUrl); blobUrl = null; }
+  const ctl = loadCtl = new AbortController();
+  const msg = document.getElementById("loadMsg");
+  const show = t => { if(msg) msg.textContent = t; };
+  try{
+    const r = await fetch(url, { signal: ctl.signal });
+    if(!r.ok || !r.body) throw new Error("http " + r.status);
+    const total = +r.headers.get("content-length") || 0;
+    const reader = r.body.getReader(), chunks = []; let got = 0;
+    for(;;){
+      const { done, value } = await reader.read();
+      if(done) break;
+      chunks.push(value); got += value.length;
+      show(total ? `视频加载中 Loading video… ${Math.round(got / total * 100)}%`
+                 : `视频加载中 Loading video… ${(got / 1048576).toFixed(1)} MB`);
+    }
+    if(ctl !== loadCtl) return;
+    blobUrl = URL.createObjectURL(new Blob(chunks, { type: "video/mp4" }));
+    v.src = blobUrl;
+    show("✔ 视频已加载完成，请点击播放 · Video ready — press play");
+  }catch(e){
+    if(e.name === "AbortError") return;
+    v.src = url;   // 下载失败时退回直接播放
+    show("");
+  }
 }
 
 // ---------- 测验 ----------
