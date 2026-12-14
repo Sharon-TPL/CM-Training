@@ -114,7 +114,10 @@ function render(){
       <div>${esc(p.title)}</div><div class="tag">${tag}</div></div>`;
   }).join("");
 
-  if(C.parts.every(p => (store.progress[p.id]||{}).passed)) showCert();
+  const allDone = C.parts.every(p => (store.progress[p.id]||{}).passed);
+  if(allDone) partList.insertAdjacentHTML("afterbegin",
+    `<div class="item ${current===null?'active':''}" onclick="current=null;render()">🎉 完成页 · Certificate</div>`);
+  if(allDone && current === null) showCert();
   else if(current === null){
     const next = C.parts.findIndex(p => !(store.progress[p.id]||{}).passed);
     openPart(next);
@@ -133,7 +136,8 @@ function openPart(i){
     <video id="vid" controls controlsList="nodownload" preload="auto"></video>
     <div class="hint">${pr.passed ? "本部分已完成，可以自由拖动回看。· Completed — you can replay freely."
       : "首次观看不能快进；视频播放完毕后会自动弹出测验。· First viewing cannot skip ahead; the quiz opens when the video ends."}</div>
-    ${pr.watched ? `<p><button class="secondary" onclick="openQuiz()">直接进入测验 Go to quiz</button></p>` : ""}`;
+    ${pr.watched ? `<p><button class="secondary" onclick="openQuiz()">${pr.passed ? "重做测验 Retake quiz" : "直接进入测验 Go to quiz"}</button>
+      ${pr.passed ? `<span class="hint" style="margin-left:8px">最高分 Best: ${pr.bestScore}</span>` : ""}</p>` : ""}`;
 
   const v = document.getElementById("vid");
   loadVideo(v, p.videos[lang]);
@@ -222,7 +226,7 @@ function submitQuiz(){
   pr.attempts = (pr.attempts || 0) + 1;
   if(pr.firstScore === undefined) pr.firstScore = score;
   pr.bestScore = Math.max(pr.bestScore || 0, score);
-  if(passed){ pr.passed = true; pr.passedAt = new Date().toISOString(); }
+  if(passed){ pr.passed = true; if(!pr.passedAt) pr.passedAt = new Date().toISOString(); }
   save();
   sendResult(p, score, passed, pr.attempts, picks);
 
@@ -270,12 +274,15 @@ function showCert(){
       <p>完成时间 Completed：${new Date(last).toLocaleString("zh-CN")}</p>
       <table style="margin:12px auto;text-align:left">
         ${C.parts.map(p => { const r = store.progress[p.id];
-          return `<tr><td>${esc(p.title)}</td><td style="padding-left:16px">首次 First ${r.firstScore} / 最高 Best ${r.bestScore}</td></tr>`; }).join("")}
+          const i = C.parts.indexOf(p);
+          return `<tr><td>${esc(p.title)}</td><td style="padding-left:16px">首次 First ${r.firstScore} / 最高 Best ${r.bestScore}</td>
+            <td style="padding-left:16px"><a href="#" onclick="openPart(${i});return false">回看视频 Replay</a> ·
+            <a href="#" onclick="openPart(${i});openQuiz();return false">重做测验 Retake</a></td></tr>`; }).join("")}
       </table>
       <p>完成码 Code：<span class="code">${completionCode()}</span></p>
       <p class="hint">请截图此页面，发送给培训负责人。· Please screenshot this page and send it to the training lead.</p>
     </div>
-    <p style="margin-top:16px">可以点击左侧任一部分回看视频。· Click any part to replay.</p>`;
+    <p style="margin-top:16px">可以点击左侧任一部分回看视频或重做测验。· Click any part to replay the video or retake the quiz.</p>`;
 }
 
 render();
